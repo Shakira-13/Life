@@ -1,5 +1,5 @@
-const C='ki-life-v2';
-const CORE=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','fonts/instrument-serif.woff2','fonts/instrument-serif-italic.woff2','fonts/figtree.woff2'];
+const C='ki-life-v3';
+const CORE=['./','index.html','manifest.webmanifest','routine.json','icon-180.png','icon-192.png','icon-512.png','fonts/instrument-serif.woff2','fonts/instrument-serif-italic.woff2','fonts/figtree.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});
 self.addEventListener('fetch',e=>{
