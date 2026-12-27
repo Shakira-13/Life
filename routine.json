@@ -1,0 +1,19 @@
+{"steps":[
+  {"k": "up", "t": "06:00", "x": "Up. Water first, phone stays down"},
+  {"k": "quiet", "t": "06:10", "x": "My quiet time: journal, write, pray"},
+  {"k": "wake", "t": "06:45", "x": "Wake her up and get her ready"},
+  {"k": "dropoff", "t": "07:35", "x": "School drop-off"},
+  {"k": "shower", "t": "08:05", "x": "Back home, then shower"},
+  {"k": "top3", "t": "08:45", "x": "Pick my top 3 for today"},
+  {"k": "work1", "t": "09:00", "x": "Work block one (phone away)"},
+  {"k": "lunch", "t": "12:00", "x": "A real lunch, then a short walk"},
+  {"k": "wgu", "t": "13:00", "x": "WGU schoolwork: one lesson"},
+  {"k": "work2", "t": "14:00", "x": "Work block two"},
+  {"k": "windwork", "t": "15:00", "x": "Wind down work: wrap up loose ends"},
+  {"k": "logoff", "t": "16:00", "x": "Log off, then get what I need to cook"},
+  {"k": "withher", "t": "16:45", "x": "Time with her: homework, talk, play"},
+  {"k": "dinner", "t": "18:00", "x": "Dinner together"},
+  {"k": "metime", "t": "20:00", "x": "Me time: read, write, create, or build Lego"},
+  {"k": "winddown", "t": "21:15", "x": "Wind down: lay out tomorrow, lights low"},
+  {"k": "bed", "t": "21:45", "x": "In bed, so 6:00 feels doable"}
+]}

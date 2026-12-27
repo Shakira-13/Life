@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
 <meta name="theme-color" content="#190a12">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -184,7 +185,7 @@ dialog form{display:grid;gap:14px}dialog label{display:grid;gap:6px;font-size:15
  </div>
  <div class="g two">
   <div class="card"><div class="top"><h2>Today's rhythm</h2><span class="sub" id="pct"></span></div><div class="bar"><b id="pbar"></b></div>
-   <ul id="L-routine" style="margin-top:8px"></ul><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="pill" data-a="new" data-k="routine">Add a step</button><button class="pill" data-a="paste">Paste a routine</button></div></div>
+   <ul id="L-routine" style="margin-top:8px"></ul><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="pill" data-a="new" data-k="routine">Add a step</button></div></div>
   <div class="stack">
    <div class="card" id="topcard"><div class="top"><h2>Top 3 today</h2></div><ul id="top3"></ul></div>
    <div class="card"><div class="top"><h2>How am I feeling?</h2></div><div class="moods" id="moods"></div></div>
@@ -394,16 +395,6 @@ const dropFrom=(arr,it)=>{const i=arr.indexOf(it);arr.splice(i,1);return()=>arr.
 function editItem(k,it){const daily=k==='routine',isNew=!it;it=it||{id:uid(),x:''};
  sheet(isNew?'New step':daily?'Edit step':'Edit',field('What','x',it.x,'text','required')+(daily?field('Time','m',it.m!=null?hm(it.m):'','time'):''),f=>{it.x=f.x.value.trim()||it.x;
   if(daily){const m=toM(f.m.value);if(m==null){delete it.m;it.t=''}else{it.m=m;it.t=fm(m)}}if(isNew&&it.x)S.lists[k].push(it)},isNew?null:()=>dropFrom(S.lists[k],it))}
-// "7:30 AM Breakfast" per line. A line with no time becomes an anytime step.
-function parseRoutine(text){return text.split('\n').map(l=>l.replace(/^[\s•*-]+/,'').trim()).filter(Boolean).map(l=>{
- const r=/^(\d{1,2}(?::\d{2}\s*(?:am|pm)?|\s*(?:am|pm)))(?:\s*[-–:,]\s*|\s+)(\S.*)$/i.exec(l),x=r?r[2]:l;
- const o=S.lists.routine.find(i=>i.x===x);return {id:o?.id||uid(),t:r?r[1]:'',x}})}
-function pasteRoutine(){
- const start=structuredClone(DEF.lists.routine);addMinutes(start);
- const own=steps().filter(i=>!start.some(d=>d.x===i.x&&d.m===i.m));   // added or changed by hand
- sheet('Paste a routine',`<p class="sub">One step per line, starting with its time. This replaces the starter steps. ${own.length?'Steps you added or changed are already in the box, so keep or delete those lines.':''}</p><textarea class="in" name="list" rows="9" aria-label="Your routine" placeholder="6:00 AM Wake up&#10;7:30 AM Breakfast">${esc(own.map(i=>(i.m!=null?fm(i.m)+' ':'')+i.x).join('\n'))}</textarea>`,f=>{
-  const next=parseRoutine(f.list.value),before=S.lists.routine;if(!next.length)return;
-  addMinutes(next);S.lists.routine=next;scrolled=false;toast('Routine updated',()=>{S.lists.routine=before;scrolled=false})})}
 function editPlan(p){const isNew=!p;p=p||{id:uid(),x:'',date:sel,m:null,done:0};
  sheet(isNew?'New plan':'Edit plan',field('What','x',p.x,'text','required')+field('Day','date',p.date,'date','required')+field('Time (optional)','m',p.m!=null?hm(p.m):'','time'),f=>{p.x=f.x.value.trim()||p.x||'Plan';p.date=f.date.value;p.m=toM(f.m.value);if(isNew)S.plans.push(p)},isNew?null:()=>dropFrom(S.plans,p))}
 function editCourse(c){const isNew=!c;c=c||{id:uid(),n:'',d:0,tot:10};
@@ -432,7 +423,7 @@ const ACT={
  wday:d=>{wsel=d.id},cday:d=>{sel=d.id},mon:d=>{calM=new Date(calM.getFullYear(),calM.getMonth()+ +d.i,1)}};
 const OPEN={ // these open something and change nothing yet
  ring:d=>d.k==='t'?$('topcard').scrollIntoView({behavior:'smooth',block:'center'}):ringSheet(d.k),
- new:d=>editItem(d.k),paste:pasteRoutine,edit:d=>editItem(d.k,S.lists[d.k].find(i=>i.id===d.id)),
+ new:d=>editItem(d.k),edit:d=>editItem(d.k,S.lists[d.k].find(i=>i.id===d.id)),
  editplan:d=>editPlan(S.plans.find(p=>p.id===d.id)),newplan:()=>editPlan(),
  editcourse:d=>editCourse(S.courses.find(c=>c.id===d.id)),newcourse:()=>editCourse(),edithabit:d=>editHabit(d.k,+d.i),
  aff:()=>sheet('Affirmation of the week',field("Your words (leave blank for this week's pick)",'x',S.aff||''),f=>{S.aff=f.x.value.trim()})};
@@ -443,10 +434,36 @@ document.addEventListener('submit',e=>{const f=e.target,x=f.x?.value?.trim();if(
  f.reset();save();render()});
 document.addEventListener('input',e=>{const t=e.target;if(t.dataset.tx!=null){dayLog(TODAY).top[+t.dataset.tx].x=t.value;save()}else if(t.id==='win'){S.wins[TODAY]=t.value;save()}});
 
+/* ---------- published routine ----------
+   routine.json holds the current routine. Each step has a lasting key "k". When the file changes, only what changed
+   in it is applied: times or wording edited on this phone, steps added here and steps deleted here all stay. */
+let incoming=null;
+function mergeRoutine(pub){
+ const base=S.rbase,mine=S.lists.routine,used=new Set(),out=[];
+ const start=structuredClone(DEF.lists.routine);addMinutes(start);
+ for(const s of pub){const b=base?.find(b=>b.k===s.k);let e=mine.find(e=>e.k===s.k);
+  if(!e&&!b)e=mine.find(e=>!e.k&&!used.has(e)&&e.x===s.x);
+  if(e){used.add(e);
+   if(b){if(s.x!==b.x)e.x=s.x;if(s.m!==b.m)e.m=s.m}
+   else if(start.some(d=>d.x===e.x&&d.m===e.m))e.m=s.m;
+   e.k=s.k;e.t=e.m!=null?fm(e.m):'';out.push(e)}
+  else if(!b||b.x!==s.x||b.m!==s.m)out.push({id:uid(),k:s.k,x:s.x,m:s.m,t:fm(s.m)})}
+ for(const e of mine){if(used.has(e))continue;
+  if(e.k){const b=base?.find(b=>b.k===e.k);if(b&&b.x===e.x&&b.m===e.m)continue;delete e.k}
+  else if(!base&&start.some(d=>d.x===e.x&&d.m===e.m))continue;
+  out.push(e)}
+ S.lists.routine=out;S.rbase=pub}
+function applyIncoming(){if(!incoming||$('dlg').open||/INPUT|TEXTAREA/.test(document.activeElement?.tagName))return;
+ const pub=incoming;incoming=null;if(JSON.stringify(pub)===JSON.stringify(S.rbase))return;
+ mergeRoutine(pub);norm();save();scrolled=false;render();toast('Your routine was updated')}
+async function syncRoutine(){try{const r=await fetch('routine.json',{cache:'no-store'});if(!r.ok)return;
+ const pub=(await r.json()).steps.map(s=>({k:String(s.k),x:String(s.x),m:toM(s.t)}));
+ if(!pub.length||pub.some(s=>!Number.isFinite(s.m)))return;incoming=pub;applyIncoming()}catch(e){}}
+
 /* ---------- backup ---------- */
 $('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='ki-life-backup-'+TODAY+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);$('bmsg').textContent='Backup made. Keep it in Files or iCloud Drive.'};
 $('rsb').onclick=()=>$('rs').click();
-$('rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.lists||!d.v)throw 0;S=Object.assign(structuredClone(DEF),d);norm();save();render();$('bmsg').textContent='Restored from '+f.name+'.'}catch(err){$('bmsg').textContent='That file is not a backup from this app.'}e.target.value=''};
+$('rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d.lists||!d.v)throw 0;S=Object.assign(structuredClone(DEF),d);norm();save();render();syncRoutine();$('bmsg').textContent='Restored from '+f.name+'.'}catch(err){$('bmsg').textContent='That file is not a backup from this app.'}e.target.value=''};
 
 /* ---------- start ---------- */
 $('nav').innerHTML=NAV.map(([k,n,w])=>`<button data-a="go" data-id="${k}" ${k==='more'?'id="tab-more"':''} class="${w?'wideonly':''}">${ico(k)}${n}</button>`).join('');
@@ -456,9 +473,10 @@ for(const a in SUB)$('v-'+a).innerHTML=`<header><div class="hi"><h1>${NAV.find(n
 document.querySelectorAll('form[data-list]:empty').forEach(f=>f.innerHTML=addIn('Add a step'));
 go('today');
 // The phone keeps the app open for days, so start fresh when the date changes and keep the clock moving.
-const tick=()=>{if(ymd(new Date())!==TODAY){if(!$('dlg').open&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName))location.reload()}else if(view==='today')renderTimeline()};
+const tick=()=>{applyIncoming();if(ymd(new Date())!==TODAY){if(!$('dlg').open&&!/INPUT|TEXTAREA/.test(document.activeElement?.tagName))location.reload()}else if(view==='today')renderTimeline()};
 setInterval(tick,30000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(ymd(new Date())!==TODAY)location.reload();else{scrolled=false;tick()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;if(ymd(new Date())!==TODAY)location.reload();else{scrolled=false;tick();syncRoutine()}});
+syncRoutine();
 try{navigator.storage?.persist?.()}catch(e){}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
