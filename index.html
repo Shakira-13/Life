@@ -184,7 +184,7 @@ dialog form{display:grid;gap:14px}dialog label{display:grid;gap:6px;font-size:15
  </div>
  <div class="g two">
   <div class="card"><div class="top"><h2>Today's rhythm</h2><span class="sub" id="pct"></span></div><div class="bar"><b id="pbar"></b></div>
-   <ul id="L-routine" style="margin-top:8px"></ul><button class="pill" data-a="new" data-k="routine" style="margin-top:12px">Add a step</button></div>
+   <ul id="L-routine" style="margin-top:8px"></ul><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="pill" data-a="new" data-k="routine">Add a step</button><button class="pill" data-a="paste">Paste a routine</button></div></div>
   <div class="stack">
    <div class="card" id="topcard"><div class="top"><h2>Top 3 today</h2></div><ul id="top3"></ul></div>
    <div class="card"><div class="top"><h2>How am I feeling?</h2></div><div class="moods" id="moods"></div></div>
@@ -394,6 +394,16 @@ const dropFrom=(arr,it)=>{const i=arr.indexOf(it);arr.splice(i,1);return()=>arr.
 function editItem(k,it){const daily=k==='routine',isNew=!it;it=it||{id:uid(),x:''};
  sheet(isNew?'New step':daily?'Edit step':'Edit',field('What','x',it.x,'text','required')+(daily?field('Time','m',it.m!=null?hm(it.m):'','time'):''),f=>{it.x=f.x.value.trim()||it.x;
   if(daily){const m=toM(f.m.value);if(m==null){delete it.m;it.t=''}else{it.m=m;it.t=fm(m)}}if(isNew&&it.x)S.lists[k].push(it)},isNew?null:()=>dropFrom(S.lists[k],it))}
+// "7:30 AM Breakfast" per line. A line with no time becomes an anytime step.
+function parseRoutine(text){return text.split('\n').map(l=>l.replace(/^[\s•*-]+/,'').trim()).filter(Boolean).map(l=>{
+ const r=/^(\d{1,2}(?::\d{2}\s*(?:am|pm)?|\s*(?:am|pm)))(?:\s*[-–:,]\s*|\s+)(\S.*)$/i.exec(l),x=r?r[2]:l;
+ const o=S.lists.routine.find(i=>i.x===x);return {id:o?.id||uid(),t:r?r[1]:'',x}})}
+function pasteRoutine(){
+ const start=structuredClone(DEF.lists.routine);addMinutes(start);
+ const own=steps().filter(i=>!start.some(d=>d.x===i.x&&d.m===i.m));   // added or changed by hand
+ sheet('Paste a routine',`<p class="sub">One step per line, starting with its time. This replaces the starter steps. ${own.length?'Steps you added or changed are already in the box, so keep or delete those lines.':''}</p><textarea class="in" name="list" rows="9" aria-label="Your routine" placeholder="6:00 AM Wake up&#10;7:30 AM Breakfast">${esc(own.map(i=>(i.m!=null?fm(i.m)+' ':'')+i.x).join('\n'))}</textarea>`,f=>{
+  const next=parseRoutine(f.list.value),before=S.lists.routine;if(!next.length)return;
+  addMinutes(next);S.lists.routine=next;scrolled=false;toast('Routine updated',()=>{S.lists.routine=before;scrolled=false})})}
 function editPlan(p){const isNew=!p;p=p||{id:uid(),x:'',date:sel,m:null,done:0};
  sheet(isNew?'New plan':'Edit plan',field('What','x',p.x,'text','required')+field('Day','date',p.date,'date','required')+field('Time (optional)','m',p.m!=null?hm(p.m):'','time'),f=>{p.x=f.x.value.trim()||p.x||'Plan';p.date=f.date.value;p.m=toM(f.m.value);if(isNew)S.plans.push(p)},isNew?null:()=>dropFrom(S.plans,p))}
 function editCourse(c){const isNew=!c;c=c||{id:uid(),n:'',d:0,tot:10};
@@ -422,7 +432,7 @@ const ACT={
  wday:d=>{wsel=d.id},cday:d=>{sel=d.id},mon:d=>{calM=new Date(calM.getFullYear(),calM.getMonth()+ +d.i,1)}};
 const OPEN={ // these open something and change nothing yet
  ring:d=>d.k==='t'?$('topcard').scrollIntoView({behavior:'smooth',block:'center'}):ringSheet(d.k),
- new:d=>editItem(d.k),edit:d=>editItem(d.k,S.lists[d.k].find(i=>i.id===d.id)),
+ new:d=>editItem(d.k),paste:pasteRoutine,edit:d=>editItem(d.k,S.lists[d.k].find(i=>i.id===d.id)),
  editplan:d=>editPlan(S.plans.find(p=>p.id===d.id)),newplan:()=>editPlan(),
  editcourse:d=>editCourse(S.courses.find(c=>c.id===d.id)),newcourse:()=>editCourse(),edithabit:d=>editHabit(d.k,+d.i),
  aff:()=>sheet('Affirmation of the week',field("Your words (leave blank for this week's pick)",'x',S.aff||''),f=>{S.aff=f.x.value.trim()})};
